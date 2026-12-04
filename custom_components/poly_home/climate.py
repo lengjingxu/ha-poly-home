@@ -78,9 +78,15 @@ class PolyClimate(PolyEntity, ClimateEntity):
         if hvac_mode == HVACMode.OFF:
             await self.coordinator.async_control(self._device_id, {"powerSwitch": "off"})
             return
+        # The indoor unit rejects powerSwitch and thermostatMode in one packet
+        # (code 460001). That refusal comes back just after the 8s client
+        # timeout, so HA reports no response. A single property answers in
+        # about 0.1s. Turn the unit on first, then set the mode.
+        if self._props.get("powerSwitch") != "on":
+            await self.coordinator.async_control(self._device_id, {"powerSwitch": "on"})
         await self.coordinator.async_control(
             self._device_id,
-            {"powerSwitch": "on", "thermostatMode": HVAC_TO_THERMOSTAT[hvac_mode]},
+            {"thermostatMode": HVAC_TO_THERMOSTAT[hvac_mode]},
         )
 
     async def async_set_temperature(self, **kwargs) -> None:
